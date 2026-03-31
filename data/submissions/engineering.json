@@ -1,0 +1,39 @@
+{
+  "department_id": "engineering",
+  "cost_center": "CC-ENG-001",
+  "division": "product",
+  "fiscal_year": "2025",
+  "submitted_by": "vp-engineering",
+  "submission_date": "2024-10-15",
+  "line_items": [
+    {
+      "account_code": "6000",
+      "description": "Engineering Headcount - 12 FTE",
+      "amount": 2400000,
+      "category": "opex",
+      "justification": "Team expansion to support new product lines and platform reliability initiatives"
+    },
+    {
+      "account_code": "6010",
+      "description": "Employee Benefits",
+      "amount": 360000,
+      "category": "opex",
+      "justification": "Standard benefits package at 15% of base salaries"
+    },
+    {
+      "account_code": "6200",
+      "description": "Development Tools & Licenses",
+      "amount": 180000,
+      "category": "opex",
+      "justification": "GitHub, Datadog, PagerDuty, JetBrains and other developer tooling"
+    },
+    {
+      "account_code": "7200",
+      "description": "Platform Infrastructure Upgrade",
+      "amount": 650000,
+      "category": "capex",
+      "justification": "Migrate legacy services to microservices architecture; estimated 18-month payback on operational savings",
+      "project_code": "PRJ-2025-001"
+    }
+  ]
+}

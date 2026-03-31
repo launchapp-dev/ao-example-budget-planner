@@ -1,0 +1,12 @@
+{
+  "as_of": "2024-09-30",
+  "months_elapsed": 9,
+  "annualized_total": 19400000,
+  "annualized_capex": 2300000,
+  "annualized_opex": 17100000,
+  "by_division": {
+    "product": {"annualized": 8200000},
+    "go-to-market": {"annualized": 7600000},
+    "g-and-a": {"annualized": 3600000}
+  }
+}

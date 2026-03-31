@@ -1,0 +1,254 @@
+phases:
+  # ─── annual-planning phases ───────────────────────────────────────────────
+
+  validate-submissions:
+    mode: agent
+    agent: budget-validator
+    directive: |
+      Read all budget submission files from data/submissions/*.json.
+      For each submission:
+      1. Check required fields (department_id, cost_center, fiscal_year, line_items, submitted_by, submission_date)
+      2. Validate each line item has account_code, description, amount, category, and justification
+      3. Cross-reference account codes against data/chart-of-accounts.json
+      4. Cross-reference cost center codes against data/cost-centers.json
+      5. Check line items > $50,000 have justification with at least 20 characters
+      6. Check capex items > $100,000 have a project_code
+      7. Check total request does not exceed department ceiling in data/allocation-ceilings.json
+
+      Write validation results to data/validation-results.json with status (valid/invalid) and errors per department.
+      Return structured JSON with: valid_count, invalid_count, errors_by_department
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - valid_count
+        - invalid_count
+        - errors_by_department
+
+  consolidate-budgets:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "python3 scripts/consolidate.py"]
+      cwd_mode: project_root
+      timeout_secs: 120
+
+  analyze-variances:
+    mode: agent
+    agent: variance-analyst
+    directive: |
+      Read the consolidated budget from data/consolidated-budget.json.
+      Read prior year actuals from data/actuals-prior-year.json.
+      Read current run rate from data/run-rate.json.
+      Read variance thresholds from data/variance-thresholds.json.
+
+      For each line item and rollup level:
+      1. Calculate YoY variance: (proposed - prior_year) in both $ and %
+      2. Calculate run rate variance: (proposed - run_rate) in both $ and %
+      3. Flag items where |YoY variance %| > requires_justification threshold
+      4. Flag items where YoY variance % > over_threshold ceiling
+      5. Flag items where run_rate > proposed (potential underbudgeting risk)
+
+      Write complete variance analysis to data/variance-analysis.json.
+      Return structured JSON with: total_flags, by_severity, largest_variances (top 10)
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - total_flags
+        - by_severity
+        - largest_variances
+
+  check-variance-status:
+    mode: agent
+    agent: variance-analyst
+    directive: |
+      Review the completed variance analysis in data/variance-analysis.json.
+      Determine the overall budget status based on the variance flags:
+
+      - within-budget: total flags = 0 AND no over_threshold items → budget is clean, ready for approval routing
+      - over-threshold: any items flagged as over_threshold → requires executive review before proceeding
+      - needs-justification: items flagged as requires_justification but none over_threshold → can proceed with documentation
+      - rejected: total budget increase > 25% year-over-year at company level → send back for revision
+
+      Read data/consolidated-budget.json for company-level totals.
+      Read data/actuals-prior-year.json for prior year company total.
+
+      Return JSON with: verdict, total_company_variance_pct, over_threshold_count, needs_justification_count, reasoning
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+
+  generate-executive-summary:
+    mode: agent
+    agent: executive-writer
+    directive: |
+      Generate the executive budget summary for the annual planning cycle.
+
+      Read:
+      - data/consolidated-budget.json (full budget rollup)
+      - data/variance-analysis.json (variance flags and analysis)
+      - data/actuals-prior-year.json (prior year actuals for comparison)
+
+      Write a board-ready executive summary to reports/executive-summary.md covering:
+      1. Budget overview (total, YoY change, key themes)
+      2. Key drivers (top 3-5 factors explaining changes)
+      3. Investment highlights (major capex items and strategic rationale)
+      4. Areas of concern (flagged variance items with business context)
+      5. Divisional narrative (brief paragraph per division)
+      6. Forecast vs budget positioning
+      7. Recommendations for executive review
+
+      Return JSON with: status, report_path, word_count, flags_highlighted
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - status
+        - report_path
+
+  route-approvals:
+    mode: agent
+    agent: approval-router
+    directive: |
+      Route budget items through the approval workflow based on variance analysis results.
+
+      Read data/variance-analysis.json for flagged items.
+      Read data/approvers.json for the approver mapping by division.
+
+      Apply routing rules:
+      1. within-threshold items → auto-approve (mark approved in data/approval-routing.json)
+      2. over-threshold items (YoY > 30%) → create GitHub issue for division VP
+      3. large capex items (> $500,000) → create GitHub issue for CFO
+      4. below_run_rate items → advisory notice only (no GitHub issue needed)
+      5. missing justification → block and record in data/approval-routing.json with status: blocked
+
+      Write all routing decisions to data/approval-routing.json.
+      Return JSON with: auto_approved_count, issues_created (array), blocked_count
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - auto_approved_count
+        - issues_created
+        - blocked_count
+
+  revise-budget:
+    mode: agent
+    agent: variance-analyst
+    directive: |
+      The budget has been flagged for revision because overall company-level YoY variance exceeds 25%.
+      This means the budget needs to be sent back for department-level adjustments.
+
+      Read data/consolidated-budget.json and data/variance-analysis.json.
+      Identify the departments with the largest over-threshold variances.
+
+      Produce a revision guidance document at reports/revision-guidance.md that includes:
+      1. Overall variance problem: total company budget is X% over prior year
+      2. Top 5 departments by YoY variance with specific amounts
+      3. Suggested reduction targets per department (proportional to their overage)
+      4. Items most likely to be cut (high variance, weak justification)
+      5. Timeline recommendation: submissions should be revised within 5 business days
+
+      Write guidance to reports/revision-guidance.md.
+      Return JSON with: status, report_path, departments_flagged (count), suggested_cuts_total_usd
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  # ─── monthly-actuals phases ───────────────────────────────────────────────
+
+  load-monthly-actuals:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "python3 scripts/load-actuals.py"]
+      cwd_mode: project_root
+      timeout_secs: 60
+
+  generate-actuals-report:
+    mode: agent
+    agent: actuals-reporter
+    directive: |
+      Generate the monthly actuals-vs-budget variance report.
+
+      Read data/actuals-current.json for current month and YTD actuals.
+      Read data/consolidated-budget.json for the approved annual budget.
+      Read data/forecast-adjustments.json for any known one-time items (create empty {} if file missing).
+
+      Produce the monthly report including:
+      1. Executive dashboard (total budget, YTD actuals, % consumed, days remaining)
+      2. Monthly snapshot (current month budget vs actuals vs variance)
+      3. YTD performance by division (table with budget, actuals, variance, % consumed)
+      4. YTD performance by category (capex vs opex breakdown)
+      5. Top 10 variances (favorable and unfavorable)
+      6. Year-end forecast (YTD + projected remaining based on run rate)
+      7. Risk items (departments > 105% of prorated budget)
+      8. Favorable variances (departments < 85% consumed)
+
+      Write report to reports/monthly-actuals.md and data to data/monthly-report-data.json.
+      Return JSON with: status, report_path, total_variance_usd, over_budget_departments (array)
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    output_contract:
+      required_fields:
+        - status
+        - report_path
+        - total_variance_usd
+        - over_budget_departments
+
+  check-forecast-action:
+    mode: agent
+    agent: actuals-reporter
+    directive: |
+      Review the monthly report data in data/monthly-report-data.json.
+      Determine what forecast action is needed based on the current performance:
+
+      - maintain: YTD performance is within ±5% of prorated budget at company level → no action needed
+      - revise-up: YTD actuals are running significantly below budget (< 90% of prorated) AND no known recovery items → recommend budget reduction
+      - revise-down: YTD actuals are running significantly over budget (> 110% of prorated) OR multiple departments risk year-end overrun → recommend supplemental or reforecast
+      - defer: insufficient data to determine trend (< 3 months of actuals) → defer forecast action
+
+      Read data/actuals-current.json for YTD figures and month count.
+      Read data/consolidated-budget.json for annual budget totals.
+
+      Return JSON with: verdict, ytd_consumption_pct, months_elapsed, reasoning
+    decision_contract:
+      required_fields:
+        - verdict
+        - reasoning
+
+  issue-forecast-revision:
+    mode: agent
+    agent: executive-writer
+    directive: |
+      A forecast revision has been triggered based on the monthly actuals analysis.
+      Read data/monthly-report-data.json and data/actuals-current.json.
+      Read the check-forecast-action verdict from the task context to understand the direction (revise-up or revise-down).
+
+      Write a forecast revision memo to reports/forecast-revision.md that includes:
+      1. Current situation (YTD actuals vs budget — where are we?)
+      2. Trend analysis (are we accelerating or decelerating spend?)
+      3. Revised year-end projection (methodology and calculation)
+      4. Departments or accounts driving the revision
+      5. Management actions required (specific asks with deadlines)
+      6. Updated full-year budget recommendation
+
+      Return JSON with: status, report_path, revised_full_year_projection_usd, direction
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  archive-monthly-data:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "python3 scripts/archive-monthly.py"]
+      cwd_mode: project_root
+      timeout_secs: 30

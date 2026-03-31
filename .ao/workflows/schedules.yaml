@@ -1,0 +1,5 @@
+schedules:
+  - id: monthly-actuals
+    cron: "0 8 1 * *"
+    workflow_ref: monthly-actuals
+    enabled: true

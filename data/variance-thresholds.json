@@ -1,0 +1,6 @@
+{
+  "requires_justification_pct": 15,
+  "over_threshold_pct": 30,
+  "below_run_rate_pct": 10,
+  "company_rejection_pct": 25
+}

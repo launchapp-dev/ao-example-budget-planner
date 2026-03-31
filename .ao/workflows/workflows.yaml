@@ -1,0 +1,57 @@
+default_workflow_ref: annual-planning
+
+workflows:
+  - id: annual-planning
+    name: "Annual Budget Planning Cycle"
+    description: "Full annual budget planning: validate department submissions, consolidate into company-wide budget, analyze variances, generate executive summary, and route items for approval."
+    phases:
+      - validate-submissions
+      - consolidate-budgets
+      - analyze-variances
+      - check-variance-status:
+          on_verdict:
+            within-budget:
+              target: generate-executive-summary
+            needs-justification:
+              target: generate-executive-summary
+            over-threshold:
+              target: generate-executive-summary
+            rejected:
+              target: revise-budget
+          max_rework_attempts: 2
+      - generate-executive-summary
+      - route-approvals
+      - revise-budget
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: monthly-actuals
+    name: "Monthly Actuals vs Budget Report"
+    description: "Load current month actuals, generate variance report, determine forecast action, and archive data for trend history."
+    phases:
+      - load-monthly-actuals
+      - generate-actuals-report
+      - check-forecast-action:
+          on_verdict:
+            maintain:
+              target: archive-monthly-data
+            defer:
+              target: archive-monthly-data
+            revise-up:
+              target: issue-forecast-revision
+            revise-down:
+              target: issue-forecast-revision
+      - issue-forecast-revision
+      - archive-monthly-data
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true

@@ -1,0 +1,16 @@
+{
+  "cost_centers": [
+    {"code": "CC-ENG-001", "name": "Engineering", "division": "product"},
+    {"code": "CC-ENG-002", "name": "Platform Engineering", "division": "product"},
+    {"code": "CC-PRD-001", "name": "Product Management", "division": "product"},
+    {"code": "CC-DSN-001", "name": "Design", "division": "product"},
+    {"code": "CC-MKT-001", "name": "Marketing", "division": "go-to-market"},
+    {"code": "CC-MKT-002", "name": "Demand Generation", "division": "go-to-market"},
+    {"code": "CC-SLS-001", "name": "Sales", "division": "go-to-market"},
+    {"code": "CC-CST-001", "name": "Customer Success", "division": "go-to-market"},
+    {"code": "CC-FIN-001", "name": "Finance", "division": "g-and-a"},
+    {"code": "CC-HR-001", "name": "Human Resources", "division": "g-and-a"},
+    {"code": "CC-LGL-001", "name": "Legal", "division": "g-and-a"},
+    {"code": "CC-IT-001", "name": "IT Operations", "division": "g-and-a"}
+  ]
+}

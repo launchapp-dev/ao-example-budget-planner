@@ -1,0 +1,20 @@
+{
+  "by_division": {
+    "product": {
+      "vp": "vp-product",
+      "github_username": "vp-product"
+    },
+    "go-to-market": {
+      "vp": "vp-gtm",
+      "github_username": "vp-gtm"
+    },
+    "g-and-a": {
+      "vp": "vp-finance",
+      "github_username": "vp-finance"
+    }
+  },
+  "cfo": {
+    "name": "CFO",
+    "github_username": "cfo-office"
+  }
+}

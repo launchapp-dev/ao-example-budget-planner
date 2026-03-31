@@ -1,0 +1,17 @@
+{
+  "fiscal_year": "2025",
+  "ceilings": {
+    "engineering": 4500000,
+    "platform-engineering": 2000000,
+    "product-management": 1200000,
+    "design": 800000,
+    "marketing": 2500000,
+    "demand-generation": 1500000,
+    "sales": 3000000,
+    "customer-success": 1800000,
+    "finance": 900000,
+    "human-resources": 700000,
+    "legal": 600000,
+    "it-operations": 1100000
+  }
+}
